@@ -99,6 +99,7 @@ function selectView(settings) {
     get('browse').setAttribute('aria-current',settings ? 'false' : 'page');
     get('account').setAttribute('aria-current',settings ? 'page' : 'false');
     window.scrollTo(0,0);
+    if (settings) useSavedLogin();
 }
 
 function addOptions(select, values) {
