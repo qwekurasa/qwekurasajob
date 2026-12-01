@@ -1,7 +1,9 @@
-// Credentials live only in this page's memory. All API requests use a fixed GitHub origin.
+// The saved key is browser-local. All authenticated requests use a fixed GitHub origin.
 const repoPath = 'qwekurasa/forma-agent-private';
 const apiRoot = 'https://api.github.com/repos/' + repoPath;
+const savedKey = 'forma.github-access';
 let credential = '', config = null, version = '', working = false;
+let triedSavedLogin = false;
 
 async function github(path, method='GET', payload) {
     const headers = {Authorization: 'Bearer '+credential, Accept: 'application/vnd.github+json'};
@@ -64,8 +66,7 @@ async function readActivity(){
         feed.append(detail);
     }
 }
-async function login(){
-    const value = $('access').value.trim();
+async function login(value = $('access').value.trim()){
     if (!value) throw new Error('Введи ключ GitHub.');
     if (!/^github_pat_[A-Za-z0-9_]+$/.test(value)) {
         throw new Error('Нужен fine-grained ключ GitHub. Он начинается с github_pat_.');
@@ -75,9 +76,42 @@ async function login(){
     if(!repo.private||repo.permissions?.push===false)throw Error('Нужен доступ владельца к закрытому хранилищу.');
     const saved=await readFile('config.json');version=saved.sha;config=saved.value;
     $('access').value='';
+    try {
+        localStorage.setItem(savedKey, value);
+    } catch {
+        $('cloudMessage').textContent = 'Браузер запретил сохранить ключ. Вход действует до закрытия страницы.';
+    }
     rows=config.profiles;show(rows[0]);$('cv').value=config.resume;$('requiredWords').value=config.include;$('blocked').value=config.exclude;
     $('autoSend').checked=config.auto;$('gate').hidden=true;$('workspace').hidden=false;$('editArea').hidden=false;
-    renderStatus();await readActivity();
+    renderStatus();
+    await readActivity();
+} 
+async function useSavedLogin(){
+    if (triedSavedLogin || config || working) return;
+    triedSavedLogin = true;
+    let value;
+    try { value = localStorage.getItem(savedKey); } catch { return; }
+    if (!value) return;
+    working = true;
+    $('enter').disabled = true;
+    $('cloudMessage').textContent = 'Открываем кабинет…';
+    try {
+        await login(value);
+        if ($('cloudMessage').textContent === 'Открываем кабинет…') $('cloudMessage').textContent = '';
+    } catch (error) {
+        $('cloudMessage').textContent = error.message;
+        if (!config && error.status === 401) localStorage.removeItem(savedKey);
+    } finally {
+        working = false;
+        $('enter').disabled = false;
+        if (!config) credential = '';
+    }
+}
+
+function forgetKey(){
+    if (working) return;
+    try { localStorage.removeItem(savedKey); } catch {}
+    location.reload();
 }
 async function toggleRun(){
     if(config.running){
@@ -91,13 +125,17 @@ async function toggleRun(){
 }
 function bind(id,action){
     $(id).onclick=async()=>{if(working)return;working=true;$(id).disabled=true;
-        try{await action();$('cloudMessage').textContent='Готово'}catch(e){$('cloudMessage').textContent=e.message}
+        try{$('cloudMessage').textContent='';await action();}catch(e){$('cloudMessage').textContent=e.message}
         finally{working=false;$(id).disabled=false;if(id==='enter'&&!config)credential=''}
     }
 }
 function startCloud(){
     bind('enter',login);bind('launch',toggleRun);bind('reloadFeed',readActivity);
     bind('saveProfile',()=>saveCloud({resume:$('cv').value,include:$('requiredWords').value,exclude:$('blocked').value}));
-    $('exit').onclick=()=>location.reload();
+    $('exit').onclick=forgetKey;
+    $('forgetKey').onclick=forgetKey;
+    window.addEventListener('storage',event=>{
+        if(event.key === savedKey && event.newValue === null) location.reload();
+    });
     setInterval(()=>{if(config&&!document.hidden)readActivity().catch(e=>{$('cloudMessage').textContent=e.message})},60000);
 }
