@@ -1,6 +1,7 @@
 """Publish only the public fields used by the Forma catalog."""
 import datetime
 import json
+import os
 import re
 import html
 import xml.etree.ElementTree as ET
@@ -44,7 +45,11 @@ def category_for(title):
 
 
 def download(address):
-    request = Request(address, headers={"User-Agent": "Forma/1.0 (public vacancy catalog)"})
+    headers = {"User-Agent": "Forma/1.0 (public vacancy catalog)"}
+    token = os.getenv("HH_CATALOG_TOKEN")
+    if token and urlsplit(address).hostname == "api.hh.ru":
+        headers["Authorization"] = "Bearer " + token
+    request = Request(address, headers=headers)
     with urlopen(request, timeout=18) as response:
         return response.read()
 
@@ -133,3 +138,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
