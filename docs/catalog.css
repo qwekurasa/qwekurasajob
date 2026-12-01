@@ -1,0 +1,27 @@
+[hidden]{display:none!important}
+#catalog{--accent:#d9ff84;--edge:#303234}
+#catalog h1{margin:0 0 18px;font-size:clamp(43px,8vw,94px);line-height:.98;letter-spacing:-.075em}
+.catalog-hero{padding:53px 0 38px;border-bottom:1px solid var(--edge)}
+.catalog-hero p{margin:0;color:#a8a9a9;font-size:17px}
+.catalog-hero span{color:var(--accent)}
+.catalog-grid{display:grid;grid-template-columns:235px minmax(0,1fr);gap:22px;padding-top:24px}
+.filters{padding:16px 16px 20px;border:1px solid var(--edge);border-radius:17px;align-self:start;background:#18191a}
+#categories{display:grid;gap:4px;margin:12px 0 22px}
+#categories button{text-align:left;background:transparent;color:#bababa;padding:8px 10px}
+#categories button[aria-pressed=true]{background:#303729;color:var(--accent)}
+.filters select{display:block;width:100%;margin:7px 0 14px;padding:8px;color:#eee;background:#191a1c;border:1px solid #444;border-radius:8px}
+.filters label.check{margin:12px 0 0}
+.list-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.list-heading button{padding:7px 9px}
+.vacancy{padding:19px 22px;background:#1a1b1d;border:1px solid var(--edge);border-radius:16px;margin-bottom:10px}
+.vacancy h2{margin:11px 0 6px;font-size:23px;letter-spacing:-.035em;font-weight:600}
+.employer{display:flex;align-items:center;gap:9px;color:#c3c4c6;font-size:13px}
+.avatar{display:grid;place-items:center;background:#333c29;color:var(--accent);border-radius:8px;width:28px;height:28px;font-size:14px}
+.salary{font-size:15px;color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:13px 0}
+.chips span{font-size:12px;background:#252628;color:#c3c4c6;padding:5px 8px;border-radius:6px}
+.job-actions{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.job-actions a{font-size:13px;color:#d9ff84}
+.empty{padding:24px 12px;color:#b7b7bf}
+#cloud{scroll-margin:20px}
+@media(max-width:700px){.catalog-grid{grid-template-columns:1fr}.catalog-hero{padding-top:38px}#categories{display:flex;flex-wrap:wrap}.vacancy{padding:15px}.list-heading{flex-wrap:wrap}}
