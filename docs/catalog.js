@@ -24,9 +24,9 @@ function money(salary) {
 }
 
 function renderCatalog() {
-    const {q, experience, remote, paid, currency, category, source} = Object.fromEntries(new FormData(filterForm));
+    const {q, experience, workFormat, employment, days, paid, currency, category, source} = Object.fromEntries(new FormData(filterForm));
     const input = q.toLocaleLowerCase('ru').trim();
-    const active = [experience, remote, paid, currency, category, source].filter(Boolean).length;
+    const active = [experience, workFormat, employment, days, paid, currency, category, source].filter(Boolean).length;
     get('activeFilters').textContent = active ? ' · '+active : '';
     if (!catalogLoaded) return;
     const groups = vacancies.filter(job => (!source || job.source === source) && (!category || job.category === category));
@@ -35,7 +35,9 @@ function renderCatalog() {
         (!input || input.split(/\s+/).every(word => [job.title, job.company, job.location].join(' ').toLocaleLowerCase('ru').includes(word))) &&
         (!experience || job.experience?.id === experience) &&
         (!paid || job.salary) && (!currency || job.salary?.currency === currency) &&
-        (!remote || job.schedule?.id === 'remote' || job.format?.some?.(f => f.id === 'REMOTE')));
+        (!employment || job.employment?.id === employment) &&
+        (!days || Date.parse(job.published) >= Date.now() - Number(days) * 86400000) &&
+        (!workFormat || formats(job).includes(workFormat)));
     filtered.sort((a,b) => Date.parse(b.published)-Date.parse(a.published));
     get('resultsCount').textContent = String(filtered.length);
     get('cards').replaceChildren();
@@ -43,19 +45,60 @@ function renderCatalog() {
         const card = node('article',null,'vacancy');
         const company = node('div',null,'employer');
         company.append(node('span',(job.company || '•').slice(0,1).toUpperCase(),'avatar'),node('span',job.company || job.source));
-        const title = node('h2',job.title);
-        const remoteLabel = job.format?.map?.(f=>f.name).join(' / ') || job.schedule?.name;
+        const title = node('h2');
+        const open = node('button',job.title,'vacancy-open');
+        open.type = 'button';
+        open.onclick = () => showJob(job);
+        title.append(open);
+        const remoteLabel = formatLabel(job);
         const meta = node('div',null,'chips');
         for (const value of [job.location,remoteLabel,job.experience?.name,job.employment?.name].filter(Boolean)) meta.append(node('span',value));
         const source = node('div',null,'job-actions');
-        const details = node('a',job.source+' ↗');
-        details.href = job.link;details.target='_blank';details.rel='noopener noreferrer';
+        const details = node('small',job.source);
         source.append(node('small',new Date(job.published).toLocaleDateString('ru',{month:'short',day:'numeric'})),details);
         card.append(company,title,node('div',money(job.salary),'salary'),meta,source);
         get('cards').append(card);
     }
     if (!filtered.length) get('cards').append(node('p',vacancies.length ? 'По этим фильтрам вакансий нет.' : 'Лента пока пуста. Проверь обновление позже.','empty'));
     get('more').hidden=filtered.length<=limit;
+}
+
+function formatLabel(job) {
+    return job.format?.map?.(format => format.name).join(' / ') || job.schedule?.name;
+}
+
+function formats(job) {
+    const values = (Array.isArray(job.format) ? job.format : []).map(format => format.id.toLowerCase());
+    if (job.schedule?.id === 'remote') values.push('remote');
+    if (values.includes('on_site')) values.push('office');
+    return values;
+}
+
+function showJob(job) {
+    const panel = get('jobDetail');
+    const title = node('h2',job.title);
+    title.id = 'jobTitle';
+    const meta = [job.company,job.source,job.location,formatLabel(job),job.experience?.name,job.employment?.name]
+        .filter(Boolean).join(' · ');
+    const apply = node('a','Откликнуться ↗','apply-link');
+    const url = new URL(job.link);
+    if (url.protocol !== 'https:' || !['hh.ru','career.habr.com','t.me'].includes(url.hostname)) return;
+    apply.href = url.href;
+    apply.target = '_blank';
+    apply.rel = 'noopener noreferrer';
+    panel.replaceChildren(node('p',meta,'employer'), title, node('p',money(job.salary),'salary'),
+        node('p',job.description || 'Условия и контакты для отклика доступны в оригинале вакансии.','job-description'),
+        apply);
+    get('vacancyDialog').showModal();
+}
+
+function selectView(settings) {
+    catalog.hidden = settings;
+    get('settingsView').hidden = !settings;
+    get('cloud').hidden = !settings;
+    get('browse').setAttribute('aria-current',settings ? 'false' : 'page');
+    get('account').setAttribute('aria-current',settings ? 'page' : 'false');
+    window.scrollTo(0,0);
 }
 
 function addOptions(select, values) {
@@ -98,10 +141,7 @@ if (catalog && !local) {
     filterForm.onsubmit=event=>event.preventDefault();
     get('more').onclick=()=>{limit+=30;renderCatalog()};
     get('refreshCatalog').onclick=loadCatalog;
-    get('account').onclick=()=>{
-        get('cloud').hidden=!get('cloud').hidden;
-        get('account').setAttribute('aria-expanded',String(!get('cloud').hidden));
-        if(!get('cloud').hidden)get('cloud').scrollIntoView({behavior:'smooth'});
-    };
+    get('account').onclick=()=>selectView(true);
+    get('browse').onclick=()=>selectView(false);
     loadCatalog();
 }

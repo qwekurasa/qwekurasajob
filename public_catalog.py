@@ -37,6 +37,10 @@ CATEGORY_TERMS = (
 )
 
 
+def excerpt(value):
+    return html.unescape(re.sub(r"<[^>]+>", " ", value or "")).strip()[:1000]
+
+
 def category_for(title):
     for category, pattern in CATEGORY_TERMS:
         if re.search(pattern,title,re.I):
@@ -61,7 +65,8 @@ def from_habr():
         if not title or not published or urlsplit(link).hostname != "career.habr.com":
             continue
         yield dict(id=link,title=title,link=link,company="",category=category_for(title),
-                   published=parsedate_to_datetime(published).isoformat(),source="Хабр Карьера")
+                   published=parsedate_to_datetime(published).isoformat(),source="Хабр Карьера",
+                   description=excerpt(item.findtext("description")))
 
 
 def from_telegram(source, channel):
@@ -87,7 +92,7 @@ def from_telegram(source, channel):
         link = f"https://t.me/{channel}/{post[1]}"
         remote = re.search(r"удал[её]н|\bremote\b"," ".join(lines[:10]),re.I)
         yield dict(id=link,title=title,link=link,company="",published=date[1],category=category_for(title),
-                   source=source,schedule={"id":"remote","name":"Удалённо"} if remote else None)
+                   source=source,description="\n".join(lines[:12])[:1000],schedule={"id":"remote","name":"Удалённо"} if remote else None)
 
 
 def collect(category, query):
@@ -108,6 +113,7 @@ def collect(category, query):
             "experience": row.get("experience"), "format": row.get("work_format"),
             "schedule": row.get("schedule"), "employment": row.get("employment"),
             "category": category, "source": "hh.ru",
+            "description": excerpt(" ".join((row.get("snippet") or {}).get(k) or "" for k in ("requirement","responsibility"))),
         }
 
 
