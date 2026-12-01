@@ -31,7 +31,7 @@ function renderCatalog() {
         (!paid || job.salary) && (!currency || job.salary?.currency === currency) &&
         (!remote || job.schedule?.id === 'remote' || job.format?.some?.(f => f.id === 'REMOTE')));
     filtered.sort((a,b) => Date.parse(b.published)-Date.parse(a.published));
-    get('resultsCount').textContent = filtered.length+' в ленте';
+    get('resultsCount').textContent = filtered.length+' · '+selected;
     get('cards').replaceChildren();
     for (const job of filtered.slice(0,limit)) {
         const card = node('article',null,'vacancy');
@@ -83,11 +83,20 @@ if (catalog && !local) {
     catalog.hidden=false;
     renderCategories();
     filterForm.oninput=()=>{limit=30;renderCatalog()};
+    get('catalogQuery').oninput=filterForm.oninput;
+    get('resetFilters').onclick=()=>{
+        filterForm.reset();
+        selected=categoryNames[0];
+        limit=30;
+        renderCategories();
+        renderCatalog();
+    };
     filterForm.onsubmit=event=>event.preventDefault();
     get('more').onclick=()=>{limit+=30;renderCatalog()};
     get('refreshCatalog').onclick=loadCatalog;
     get('account').onclick=()=>{
         get('cloud').hidden=!get('cloud').hidden;
+        get('account').setAttribute('aria-expanded',String(!get('cloud').hidden));
         if(!get('cloud').hidden)get('cloud').scrollIntoView({behavior:'smooth'});
     };
     loadCatalog();
