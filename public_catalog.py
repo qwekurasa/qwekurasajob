@@ -7,7 +7,7 @@ import html
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 AREAS = {
@@ -26,6 +26,11 @@ CHANNELS = {
     "Вакансии для Дизайнеров": "design_jobs_uxui",
     "Вакансии дизайнерам · jun_hi": "jun_hi_vacancies",
     "Designer.ru · Telegram": "designer_ru_work",
+    "Dprofile. Работа": "dprofilejob",
+    "Job for Designers": "fordesigner",
+    "Многовакансий": "mnogovakansiy",
+    "Джун Дизайнер": "junior_designers",
+    "Поступашки · Telegram": "postypashki_old",
 }
 CATEGORY_TERMS = (
     ("Моушен", r"motion|моуш[нне]"),
@@ -39,6 +44,29 @@ CATEGORY_TERMS = (
 
 def excerpt(value):
     return html.unescape(re.sub(r"<[^>]+>", " ", value or "")).strip()[:1000]
+
+
+INTERNSHIP = {"id": "probation", "name": "Стажировка"}
+POSTYPASHKI_URL = "https://old.postypashki.ru/" + quote("стажировки-2") + "/"
+
+
+def is_internship(title):
+    return re.search(r"стажир|стаж[её]р|\bintern(ship)?\b|\btrainee\b", title, re.I) is not None
+
+
+def postypashki_directory():
+    return [{
+        "id": "postypashki-directory",
+        "title": "Стажировки в компаниях · каталог",
+        "company": "Поступашки",
+        "source": "Поступашки · сайт",
+        "category": "Стажировки",
+        "employment": INTERNSHIP,
+        "link": POSTYPASHKI_URL,
+        "published": None,
+        "kind": "directory",
+        "description": "Справочник стажировок в компаниях. Актуальность набора и направления проверяй на странице самой программы.",
+    }]
 
 
 def category_for(title):
@@ -66,7 +94,8 @@ def from_habr():
             continue
         yield dict(id=link,title=title,link=link,company="",category=category_for(title),
                    published=parsedate_to_datetime(published).isoformat(),source="Хабр Карьера",
-                   description=excerpt(item.findtext("description")))
+                   description=excerpt(item.findtext("description")),
+                   employment=INTERNSHIP if is_internship(title) else None)
 
 
 def from_telegram(source, channel):
@@ -75,6 +104,7 @@ def from_telegram(source, channel):
     if len(chunks) == 1:
         raise ValueError("No public Telegram message markup")
     job_terms = r"дизайнер|designer|иллюстратор|арт[- ]директор"
+    internship_channel = channel == "postypashki_old"
     for chunk in chunks[1:]:
         post = re.search(r'data-post="'+channel+r'/(\d+)"',chunk)
         date = re.search(r'<time[^>]+datetime="([^"]+)"',chunk)
@@ -84,14 +114,15 @@ def from_telegram(source, channel):
         lines = re.split(r"<br\s*/?>",body[1],flags=re.I)
         lines = [html.unescape(re.sub(r"<[^>]+>","",line)).strip() for line in lines]
         title = next((line for line in lines[:7] if 5 < len(line) <= 150 and not line.startswith("#")
-                      and re.search(job_terms,line,re.I)),None)
-        if not title or not re.search(r"ваканси|ищ[еу]|нужен|требован|отклик|портфолио|опыт|hiring|apply", " ".join(lines),re.I):
+                      and (is_internship(line) if internship_channel else re.search(job_terms,line,re.I))),None)
+        if not title or not re.search(r"ваканси|ищ[еу]|нужен|требован|отклик|портфолио|опыт|hiring|apply|набор|подать|регистраци|заявк|стажиров", " ".join(lines),re.I):
             continue
-        if re.search(r"курс|вебинар|лекция|мастер-класс|гайд|дайджест|подборка",title,re.I):
+        if re.search(r"курс|вебинар|лекция|мастер-класс|гайд|дайджест|подборка|разбор|подготовка|собеседован|магистратура|шад",title,re.I):
             continue
         link = f"https://t.me/{channel}/{post[1]}"
         remote = re.search(r"удал[её]н|\bremote\b"," ".join(lines[:10]),re.I)
-        yield dict(id=link,title=title,link=link,company="",published=date[1],category=category_for(title),
+        yield dict(id=link,title=title,link=link,company="",published=date[1],category=("Стажировки" if internship_channel else category_for(title)),
+                   employment=INTERNSHIP if is_internship(title) else None,
                    source=source,description="\n".join(lines[:12])[:1000],schedule={"id":"remote","name":"Удалённо"} if remote else None)
 
 
@@ -111,7 +142,7 @@ def collect(category, query):
             "location": (row.get("area") or {}).get("name"),
             "published": row["published_at"], "salary": row.get("salary"),
             "experience": row.get("experience"), "format": row.get("work_format"),
-            "schedule": row.get("schedule"), "employment": row.get("employment"),
+            "schedule": row.get("schedule"), "employment": INTERNSHIP if is_internship(row["name"]) else row.get("employment"),
             "category": category, "source": "hh.ru",
             "description": excerpt(" ".join((row.get("snippet") or {}).get(k) or "" for k in ("requirement","responsibility"))),
         }
@@ -135,6 +166,7 @@ def main():
             errors.append(key)
             old_key = key.removeprefix("hh.ru · ")
             groups[key] = previous.get("groups", {}).get(key, previous.get("groups", {}).get(old_key, []))
+    groups["Поступашки · сайт"] = postypashki_directory()
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
     target.write_text(json.dumps({
         "updated": now if len(errors) < len(feeds) else previous.get("updated"),

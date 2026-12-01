@@ -1,9 +1,9 @@
-const categoryNames = ['Все направления','Графический дизайн','UI/UX','Веб-дизайн','Продуктовый дизайн','Моушен','Коммуникационный дизайн','Дизайн'];
+const categoryNames = ['Все направления','Графический дизайн','UI/UX','Веб-дизайн','Продуктовый дизайн','Моушен','Коммуникационный дизайн','Дизайн','Стажировки'];
 const catalog = document.querySelector('#catalog');
 const filterForm = document.querySelector('#filters');
 const get = id => document.getElementById(id);
 const sources = ['hh.ru','Хабр Карьера','Design Hunters','DESIGN Careers',
-    'Вакансии для Дизайнеров','Вакансии дизайнерам · jun_hi','Designer.ru · Telegram'];
+    'Вакансии для Дизайнеров','Вакансии дизайнерам · jun_hi','Designer.ru · Telegram', 'Dprofile. Работа', 'Job for Designers', 'Многовакансий', 'Джун Дизайнер', 'Поступашки · Telegram', 'Поступашки · сайт'];
 let vacancies = [];
 let catalogLoaded = false;
 let limit = 30;
@@ -26,6 +26,7 @@ function money(salary) {
 function renderCatalog() {
     const {q, experience, workFormat, employment, days, paid, currency, category, source} = Object.fromEntries(new FormData(filterForm));
     const input = q.toLocaleLowerCase('ru').trim();
+    get('internshipsOnly').setAttribute('aria-pressed',String(employment==='probation'));
     const active = [experience, workFormat, employment, days, paid, currency, category, source].filter(Boolean).length;
     get('activeFilters').textContent = active ? ' · '+active : '';
     if (!catalogLoaded) return;
@@ -38,7 +39,7 @@ function renderCatalog() {
         (!employment || job.employment?.id === employment) &&
         (!days || Date.parse(job.published) >= Date.now() - Number(days) * 86400000) &&
         (!workFormat || formats(job).includes(workFormat)));
-    filtered.sort((a,b) => Date.parse(b.published)-Date.parse(a.published));
+    filtered.sort((a,b) => (Date.parse(b.published)||0)-(Date.parse(a.published)||0));
     get('resultsCount').textContent = String(filtered.length);
     get('cards').replaceChildren();
     for (const job of filtered.slice(0,limit)) {
@@ -55,7 +56,7 @@ function renderCatalog() {
         for (const value of [job.location,remoteLabel,job.experience?.name,job.employment?.name].filter(Boolean)) meta.append(node('span',value));
         const source = node('div',null,'job-actions');
         const details = node('small',job.source);
-        source.append(node('small',new Date(job.published).toLocaleDateString('ru',{month:'short',day:'numeric'})),details);
+        source.append(node('small',job.published ? new Date(job.published).toLocaleDateString('ru',{month:'short',day:'numeric'}) : 'Справочник'),details);
         card.append(company,title,node('div',money(job.salary),'salary'),meta,source);
         get('cards').append(card);
     }
@@ -80,9 +81,9 @@ function showJob(job) {
     title.id = 'jobTitle';
     const meta = [job.company,job.source,job.location,formatLabel(job),job.experience?.name,job.employment?.name]
         .filter(Boolean).join(' · ');
-    const apply = node('a','Откликнуться ↗','apply-link');
+    const apply = node('a',job.kind==='directory' ? 'Открыть каталог ↗' : 'Откликнуться ↗','apply-link');
     const url = new URL(job.link);
-    if (url.protocol !== 'https:' || !['hh.ru','career.habr.com','t.me'].includes(url.hostname)) return;
+    if (url.protocol !== 'https:' || !['hh.ru','career.habr.com','t.me','old.postypashki.ru'].includes(url.hostname)) return;
     apply.href = url.href;
     apply.target = '_blank';
     apply.rel = 'noopener noreferrer';
@@ -137,6 +138,12 @@ if (catalog && !local) {
     get('resetFilters').onclick=()=>{
         filterForm.reset();
         limit=30;
+        renderCatalog();
+    };
+    get('internshipsOnly').onclick=()=>{
+        const select = filterForm.elements.employment;
+        select.value = select.value === 'probation' ? '' : 'probation';
+        limit = 30;
         renderCatalog();
     };
     filterForm.onsubmit=event=>event.preventDefault();

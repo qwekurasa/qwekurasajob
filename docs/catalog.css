@@ -124,3 +124,5 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
     .filters form { display: grid; grid-template-columns: repeat(auto-fit,minmax(125px,1fr)); gap: 2px 10px; }
     .filters label { margin: 2px 0; }
 }
+.intern-toggle { margin-top: 5px; font-size: 13px; text-align: left; }
+.intern-toggle[aria-pressed="true"] { color: var(--accent); background: #283022; }
