@@ -75,3 +75,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
     #categories { display: flex; flex-wrap: wrap; }
     .vacancy { padding: 13px; }
 }
+
+/* Search stays visible. Secondary filters collapse into a single control. */
+.catalog-top { padding: 38px 0 16px; }
+.catalog-top h1 { font-size: clamp(29px, 4vw, 43px); }
+.catalog-search { font-size: 13px; }
+.catalog-grid { display: block; max-width: 860px; margin: 0 auto; }
+.catalog-top { max-width: 860px; margin: 0 auto; }
+.filters { margin: 0 0 12px; padding: 0; background: transparent; border: 0; }
+.filters summary { width: fit-content; border: 1px solid var(--edge); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+.filters form { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 8px 14px; padding: 14px; border-radius: 12px; border: 1px solid var(--edge); background: var(--surface); margin-top: 8px; }
+.filters select#categories { display: block; margin: 7px 0 12px; padding: 8px; border: 1px solid #363636; }
+#resetFilters { text-align: left; }
+#activeFilters { color: var(--accent); }
+.list-heading { min-height: 36px; }
+.list-heading strong { font-size: 13px; }
+.list-heading small { font-size: 12px; }
+.vacancy { padding: 13px 15px; }
+.vacancy h2 { font-size: 18px; }

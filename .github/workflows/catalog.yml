@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          git fetch origin catalog-data
+          git fetch origin refs/heads/catalog-data:refs/remotes/origin/catalog-data
           git show origin/catalog-data:feed.json > feed.json || rm -f feed.json
           python3 public_catalog.py
           git worktree add --detach /tmp/forma-feed origin/catalog-data
@@ -29,3 +29,4 @@ jobs:
           git add feed.json
           git diff --cached --quiet || git commit -m "Refresh public vacancy catalog"
           git push origin HEAD:catalog-data
+
