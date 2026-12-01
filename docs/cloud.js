@@ -4,11 +4,21 @@ const apiRoot = 'https://api.github.com/repos/' + repoPath;
 let credential = '', config = null, version = '', working = false;
 
 async function github(path, method='GET', payload) {
-    const response = await fetch(apiRoot + path, {
-        method, cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer',
-        headers:{Authorization:'Bearer '+credential, Accept:'application/vnd.github+json','Content-Type':'application/json'},
-        body: payload === undefined ? undefined : JSON.stringify(payload)
-    });
+    const headers = {Authorization: 'Bearer '+credential, Accept: 'application/vnd.github+json'};
+    if (payload !== undefined) headers['Content-Type'] = 'application/json';
+    let response;
+    try {
+        response = await fetch(apiRoot + path, {
+            method, credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error',
+            headers, signal: AbortSignal.timeout(15000),
+            body: payload === undefined ? undefined : JSON.stringify(payload)
+        });
+    } catch (error) {
+        const message = error.name === 'TimeoutError'
+            ? 'GitHub не ответил за 15 секунд. Попробуй войти ещё раз.'
+            : 'Браузер не смог связаться с api.github.com. Открой проверку связи под кнопкой входа и повтори вход, если она загрузится.';
+        throw new Error(message);
+    }
     if (!response.ok) {
         const error = new Error(response.status===409 ? 'Настройки изменились в другой вкладке. Открой кабинет снова.' :
             'GitHub вернул '+response.status+'. Проверь срок ключа и права на закрытый репозиторий.');
@@ -55,10 +65,16 @@ async function readActivity(){
     }
 }
 async function login(){
-    credential=$('access').value.trim();$('access').value='';
+    const value = $('access').value.trim();
+    if (!value) throw new Error('Введи ключ GitHub.');
+    if (!/^github_pat_[A-Za-z0-9_]+$/.test(value)) {
+        throw new Error('Нужен fine-grained ключ GitHub. Он начинается с github_pat_.');
+    }
+    credential = value;
     const repo=await github('');
-    if(!repo.private||!repo.permissions?.push)throw Error('Нужен доступ владельца к закрытому хранилищу.');
+    if(!repo.private||repo.permissions?.push===false)throw Error('Нужен доступ владельца к закрытому хранилищу.');
     const saved=await readFile('config.json');version=saved.sha;config=saved.value;
+    $('access').value='';
     rows=config.profiles;show(rows[0]);$('cv').value=config.resume;$('requiredWords').value=config.include;$('blocked').value=config.exclude;
     $('autoSend').checked=config.auto;$('gate').hidden=true;$('workspace').hidden=false;$('editArea').hidden=false;
     renderStatus();await readActivity();
@@ -76,7 +92,7 @@ async function toggleRun(){
 function bind(id,action){
     $(id).onclick=async()=>{if(working)return;working=true;$(id).disabled=true;
         try{await action();$('cloudMessage').textContent='Готово'}catch(e){$('cloudMessage').textContent=e.message}
-        finally{working=false;$(id).disabled=false}
+        finally{working=false;$(id).disabled=false;if(id==='enter'&&!config)credential=''}
     }
 }
 function startCloud(){
